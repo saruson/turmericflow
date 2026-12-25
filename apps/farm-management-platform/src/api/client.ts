@@ -11,8 +11,8 @@ export function getDefaultApiBase(): string {
   const envUrl = (import.meta as any).env?.VITE_API_URL;
   if (envUrl) return String(envUrl).replace(/\/+$/, '');
   if (Capacitor.isNativePlatform()) {
-    // Public ngrok HTTPS tunnel so the APK works on any network (mobile data / Wi-Fi)
-    return 'https://qualm-hangup-wad.ngrok-free.dev';
+    // 24/7 Cloud Render backend so the APK works anytime even when laptop is off
+    return 'https://turmericflow-api.onrender.com';
   }
   return '';
 }

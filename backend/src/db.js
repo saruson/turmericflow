@@ -17,6 +17,9 @@ const config = {
   connectionLimit: 10,
   multipleStatements: true,
   timezone: 'Z',
+  ...(process.env.MYSQL_HOST && process.env.MYSQL_HOST !== '127.0.0.1' && process.env.MYSQL_HOST !== 'localhost'
+    ? { ssl: { rejectUnauthorized: false } }
+    : {}),
 };
 
 let pool;
@@ -40,10 +43,17 @@ export async function ensureDatabaseAndSchema() {
     user: config.user,
     password: config.password,
     multipleStatements: true,
+    ...(config.ssl ? { ssl: config.ssl } : {}),
   });
   try {
     const schemaPath = path.resolve(__dirname, '../schema.sql');
-    const sql = fs.readFileSync(schemaPath, 'utf8');
+    let sql = fs.readFileSync(schemaPath, 'utf8');
+    if (config.database && config.database !== 'turmericflow') {
+      await conn.query(`USE \`${config.database}\``);
+      sql = sql
+        .replace(/CREATE DATABASE IF NOT EXISTS\s+turmericflow[^;]*;/i, '')
+        .replace(/USE\s+turmericflow\s*;/i, '');
+    }
     await conn.query(sql);
   } finally {
     await conn.end();
