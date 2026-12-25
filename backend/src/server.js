@@ -19,9 +19,10 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 
+const corsOrigin = (process.env.CORS_ORIGIN || '*').trim();
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN === '*' ? true : (process.env.CORS_ORIGIN || '').split(','),
+    origin: corsOrigin === '*' ? true : corsOrigin.split(',').map((s) => s.trim()).filter(Boolean),
     credentials: true,
   }),
 );
