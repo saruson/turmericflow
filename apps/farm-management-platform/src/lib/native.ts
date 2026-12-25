@@ -11,6 +11,7 @@ export const isNativeAndroid = () => Capacitor.isNativePlatform() && Capacitor.g
 
 export async function initMobilePlatform(onBack: () => void) {
   if (!Capacitor.isNativePlatform()) return () => {};
+  document.documentElement.classList.add('tf-native');
   try {
     await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setStyle({ style: Style.Dark });
