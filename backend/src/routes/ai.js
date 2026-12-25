@@ -37,7 +37,7 @@ async function loadUserFarmContext(pool, userId, role) {
 router.get('/status', requireAuth, (_req, res) => {
   res.json({
     configured: isGeminiConfigured(),
-    model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    model: process.env.GEMINI_MODEL && process.env.GEMINI_MODEL !== 'gemini-3.8-flash' ? process.env.GEMINI_MODEL : 'gemini-3.5-flash',
   });
 });
 

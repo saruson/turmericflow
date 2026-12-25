@@ -28,7 +28,12 @@ export const uploadMiddleware = multer({
   storage,
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED.has(file.mimetype)) cb(null, true);
-    else cb(new Error('Only JPG, PNG, WebP images and PDF documents are allowed.'));
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const okExt = ['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.heic', '.heif'].includes(ext);
+    if (ALLOWED.has(file.mimetype) || file.mimetype?.startsWith('image/') || okExt) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPG, PNG, WebP images and PDF documents are allowed.'));
+    }
   },
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Loader2, Pencil, Sparkles, ArrowLeft, ArrowRight, Camera, FileUp, FileCheck2 } from 'lucide-react';
+import { Check, Loader2, Pencil, Sparkles, ArrowLeft, ArrowRight, Camera, FileUp, FileCheck2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@project/components/ui/button';
 import { cn } from '@project/components/lib/utils';
@@ -167,15 +167,26 @@ export default function SoilWizard() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const analyse = async () => {
+  const analyse = async (targetPath?: string) => {
     if (!user) return;
+    const payloadInput: AssessmentInput = {
+      ...v,
+      farmName: v.farmName.trim() || user.farmName || `${user.name}'s Farm`,
+      state: v.state.trim() || user.state || 'Tamil Nadu',
+      district: v.district.trim() || user.district || 'Erode',
+      village: v.village.trim() || user.village || 'Main Block',
+      landArea: v.landArea.trim() || String(user.landArea || '1'),
+      soilType: v.soilType || 'loamy',
+      irrigation: v.irrigation || 'yes',
+      drainage: v.drainage || 'good',
+    };
     setBusy(true);
     try {
       if (getAuthToken() && online) {
         const res = await apiFetch<{ assessment: Assessment }>('/api/farmer/soil', {
           method: 'POST',
           body: JSON.stringify({
-            input: v,
+            input: payloadInput,
             certificateUrl: certMeta.certificateUrl,
             certificateName: certMeta.certificateName,
             certificateMime: certMeta.certificateMime,
@@ -185,10 +196,10 @@ export default function SoilWizard() {
           }),
         });
         setAssessments((l) => [res.assessment, ...l]);
-        notify(user.id, 'assessment', { farm: v.farmName, status: res.assessment.result.status });
+        notify(user.id, 'assessment', { farm: payloadInput.farmName, status: res.assessment.result.status });
         remove(key);
         toast.success(t('soil.saved'));
-        nav(`/app/soil/${res.assessment.id}`);
+        nav(targetPath || `/app/soil/${res.assessment.id}`);
         return;
       }
     } catch (err: any) {
@@ -198,13 +209,13 @@ export default function SoilWizard() {
     }
 
     // Offline fallback deterministic assessment
-    const result = analyseSoil(v);
-    const a: Assessment = { id: uid(), userId: user.id, createdAt: new Date().toISOString(), input: v, result };
+    const result = analyseSoil(payloadInput);
+    const a: Assessment = { id: uid(), userId: user.id, createdAt: new Date().toISOString(), input: payloadInput, result, aiExplanation: certMeta.aiExplanation ?? undefined };
     setAssessments((l) => [a, ...l]);
-    notify(user.id, 'assessment', { farm: v.farmName, status: result.status });
+    notify(user.id, 'assessment', { farm: payloadInput.farmName, status: result.status });
     remove(key);
     toast.success(t('soil.saved'));
-    nav(`/app/soil/${a.id}`);
+    nav(targetPath || `/app/soil/${a.id}`);
   };
 
   const Step = [FarmStep, SoilStep, WaterStep][step];
@@ -243,6 +254,109 @@ export default function SoilWizard() {
         </div>
       </div>
 
+      {certMeta.aiExplanation && (
+        <div className={cn(
+          'glass mb-6 rounded-3xl border-l-4 p-5',
+          certMeta.aiExplanation.suitableForTurmeric === 'suitable'
+            ? 'border-l-secondary bg-secondary/10'
+            : 'border-l-clay bg-accent/10',
+        )}>
+          <div className="flex flex-wrap items-center gap-2">
+            {certMeta.aiExplanation.suitableForTurmeric === 'suitable' ? (
+              <CheckCircle2 className="h-5 w-5 text-secondary" />
+            ) : (
+              <AlertTriangle className="h-5 w-5 text-clay" />
+            )}
+            <h3 className="text-base font-semibold">
+              {certMeta.aiExplanation.suitableForTurmeric === 'suitable'
+                ? pickLang(prefs.lang, {
+                    en: 'Soil is OK & Suitable for Turmeric!',
+                    ta: 'மண் மஞ்சள் சாகுபடிக்கு ஏற்றது (OK)!',
+                    hi: 'मिट्टी हल्दी की खेती के लिए उपयुक्त है (OK)!',
+                    th: 'Mann manjalukku sariyaa irukku (OK)! Next level pogalam!',
+                  })
+                : pickLang(prefs.lang, {
+                    en: 'Soil Needs Preparation Before Planting',
+                    ta: 'நடவுக்கு முன் மண்ணைச் சரிசெய்ய வேண்டும்',
+                    hi: 'रोपाई से पहले मिट्टी तैयार करने की आवश्यकता है',
+                    th: 'Mann ready panna indha AI suggestions follow pannunga',
+                  })}
+            </h3>
+            {certMeta.aiExplanation.aiModel && (
+              <span className="ml-auto rounded-full bg-background/70 px-2.5 py-0.5 text-[10px] text-muted-foreground">
+                {certMeta.aiExplanation.aiModel}
+              </span>
+            )}
+          </div>
+
+          {certMeta.aiExplanation.summary && (
+            <p className="mt-2 text-sm leading-relaxed">{certMeta.aiExplanation.summary}</p>
+          )}
+
+          {certMeta.aiExplanation.parametersNeedingAttention && certMeta.aiExplanation.parametersNeedingAttention.length > 0 && (
+            <div className="mt-3 space-y-2">
+              {certMeta.aiExplanation.parametersNeedingAttention.map((item, i) => (
+                <div key={i} className="rounded-2xl bg-background/70 p-3 text-xs">
+                  <div className="font-semibold text-clay">{item.parameter} ({item.observedValue}) — {item.headline}</div>
+                  <p className="mt-1 text-muted-foreground">{item.whatItMeans}</p>
+                  {item.improvementOptions?.length > 0 && (
+                    <ul className="mt-1.5 list-disc pl-4 text-foreground/90">
+                      {item.improvementOptions.map((opt, j) => <li key={j}>{opt}</li>)}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {certMeta.aiExplanation.soilImprovementMethods && certMeta.aiExplanation.soilImprovementMethods.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-background/70 p-3 text-xs">
+              <div className="mb-1.5 font-semibold text-foreground">
+                {pickLang(prefs.lang, {
+                  en: 'AI Suggestions to Prepare Your Soil:',
+                  ta: 'மண்ணைச் சரிசெய்ய AI ஆலோசனைகள்:',
+                  hi: 'मिट्टी तैयार करने के लिए AI सुझाव:',
+                  th: 'Mann ready panna AI suggestions:',
+                })}
+              </div>
+              <ul className="list-disc space-y-1 pl-4 text-foreground/90">
+                {certMeta.aiExplanation.soilImprovementMethods.map((m, idx) => <li key={idx}>{m}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {certMeta.aiExplanation.nutrientAndFertilizerGuidance && (
+            <p className="mt-3 rounded-2xl bg-background/60 p-3 text-xs">
+              <strong>{pickLang(prefs.lang, { en: 'Fertilizer / Soil Prep:', ta: 'உர ஆலோசனை:', hi: 'उर्वरक सलाह:', th: 'Uram / Mann Prep:' })}</strong>{' '}
+              {certMeta.aiExplanation.nutrientAndFertilizerGuidance}
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {certMeta.aiExplanation.suitableForTurmeric === 'suitable' ? (
+              <Button type="button" className="rounded-full" disabled={busy} onClick={() => analyse('/app/prep')}>
+                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
+                {pickLang(prefs.lang, {
+                  en: 'Save Report & Go to Next Level (Land Prep)',
+                  ta: 'சேமித்து அடுத்த நிலைக்குச் செல் (நிலம் தயாரிப்பு)',
+                  hi: 'रिपोर्ट सेव करें और अगले स्तर पर जाएं',
+                  th: 'Save panni Next Level (Land Prep) ponga',
+                })}
+              </Button>
+            ) : null}
+            <Button type="button" variant={certMeta.aiExplanation.suitableForTurmeric === 'suitable' ? 'outline' : 'default'} className="rounded-full" disabled={busy} onClick={() => analyse()}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {pickLang(prefs.lang, {
+                en: 'Save & View Full Soil Report',
+                ta: 'முழு மண் அறிக்கையை சேமிக்கவும்',
+                hi: 'पूरी मिट्टी रिपोर्ट सेव करें',
+                th: 'Save panni Full Report paarunga',
+              })}
+            </Button>
+          </div>
+        </div>
+      )}
+
       <ol className="mb-6 flex items-center gap-2">
         {STEPS.map((s, i) => (
           <li key={s} className="flex flex-1 items-center gap-2">
@@ -270,7 +384,7 @@ export default function SoilWizard() {
           {step < 3 ? (
             <Button className="h-11 rounded-full px-6" onClick={() => go(step + 1)}>{t('c.next')} <ArrowRight className="ml-1 h-4 w-4" /></Button>
           ) : (
-            <Button className="h-11 rounded-full bg-accent px-6 text-accent-foreground hover:bg-accent/90" onClick={analyse} disabled={busy}>
+            <Button className="h-11 rounded-full bg-accent px-6 text-accent-foreground hover:bg-accent/90" onClick={() => analyse()} disabled={busy}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
               {busy ? t('soil.analysing') : t('soil.analyse')}
             </Button>

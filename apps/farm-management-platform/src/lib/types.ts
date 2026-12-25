@@ -89,6 +89,7 @@ export interface SoilResult {
 }
 
 export interface SoilAIExplanation {
+  suitableForTurmeric?: 'suitable' | 'needsImprovement' | 'notRecommended' | 'insufficientData';
   summary?: string;
   parametersNeedingAttention?: {
     parameter: string;

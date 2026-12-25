@@ -190,6 +190,21 @@ ${a.aiExplanation?.irrigationConsiderations ? `<p><strong>Irrigation Considerati
               ))}
             </div>
           )}
+          {a.aiExplanation.soilImprovementMethods && a.aiExplanation.soilImprovementMethods.length > 0 && (
+            <div className="mb-4 rounded-2xl bg-background/60 p-4 text-sm">
+              <div className="mb-1.5 text-xs font-semibold text-muted-foreground">
+                {pickLang(prefs.lang, {
+                  en: 'AI Soil Preparation & Improvement Steps',
+                  ta: 'மண்ணை மேம்படுத்த AI வழிகாட்டுதல்',
+                  hi: 'मिट्टी सुधार के लिए AI सुझाव',
+                  th: 'Mann ready / sari panna AI suggestions',
+                })}
+              </div>
+              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed">
+                {a.aiExplanation.soilImprovementMethods.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             {a.aiExplanation.nutrientAndFertilizerGuidance && (
               <div className="rounded-2xl bg-background/50 p-4 text-sm">

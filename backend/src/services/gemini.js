@@ -1,7 +1,61 @@
 import { GoogleGenAI } from '@google/genai';
 import fs from 'fs';
+import path from 'path';
 
-const MODEL = () => process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const MODEL = () => {
+  const m = (process.env.GEMINI_MODEL || '').trim();
+  return !m || m === 'gemini-3.8-flash' ? 'gemini-3.5-flash' : m;
+};
+const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
+
+async function callGemini(paramsBuilder, timeoutMs = 18000) {
+  const ai = getClient();
+  const candidates = Array.from(new Set([MODEL(), ...GEMINI_FALLBACK_MODELS]));
+  let lastErr;
+  for (const model of candidates) {
+    try {
+      const params = paramsBuilder(model);
+      const res = await Promise.race([
+        ai.models.generateContent(params),
+        new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout on ${model}`)), timeoutMs)),
+      ]);
+      return { res, model };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
+async function ocrExtractText(filePath, mimeType) {
+  if (mimeType === 'application/pdf') return '';
+  try {
+    const { createWorker } = await import('tesseract.js');
+    const worker = await createWorker('eng');
+    try {
+      const { data } = await worker.recognize(filePath);
+      return (data?.text || '').trim();
+    } finally {
+      await worker.terminate().catch(() => {});
+    }
+  } catch {
+    return '';
+  }
+}
+
+function formatAiError(err) {
+  const raw = String(err?.message || err || '');
+  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
+    return 'AI rate limit reached temporarily. Please wait 30 seconds or review/enter values manually below.';
+  }
+  if (raw.includes('503') || raw.includes('UNAVAILABLE')) {
+    return 'AI service is temporarily busy. Please try again in a moment or enter values manually below.';
+  }
+  if (raw.includes('Timeout')) {
+    return 'AI took too long to respond. Please enter or verify values manually below.';
+  }
+  return 'Could not read certificate automatically. Please enter or verify the lab values below.';
+}
 
 const LANG_NAME = {
   en: 'English',
@@ -58,12 +112,21 @@ function extractJson(text) {
   }
 }
 
+function resolveMime(filePath, mimeType) {
+  if (mimeType && mimeType !== 'application/octet-stream') return mimeType;
+  const ext = path.extname(filePath || '').toLowerCase();
+  if (ext === '.pdf') return 'application/pdf';
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  return 'image/jpeg';
+}
+
 function filePart(filePath, mimeType) {
   const buf = fs.readFileSync(filePath);
   return {
     inlineData: {
       data: buf.toString('base64'),
-      mimeType,
+      mimeType: resolveMime(filePath, mimeType),
     },
   };
 }
@@ -73,7 +136,6 @@ function filePart(filePath, mimeType) {
  * Never invents missing values. Returns structured AI guidance in the requested language.
  */
 export async function analyzeSoilCertificate({ filePath, mimeType, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `You are an expert Indian agricultural soil scientist helping turmeric farmers.
 Analyze this uploaded soil test report (image or PDF).
 STRICT RULES:
@@ -117,28 +179,46 @@ STRICT RULES:
   }
 }`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: [filePart(filePath, mimeType), prompt],
-    config: { responseMimeType: 'application/json', temperature: 0.2 },
-  });
+  const resolvedMime = resolveMime(filePath, mimeType);
+  const fp = filePart(filePath, resolvedMime);
 
-  const parsed = extractJson(response.text);
-  if (!parsed) throw new Error('Could not parse structured soil report output from Gemini.');
-  return { ...parsed, aiModel: MODEL() };
+  try {
+    const { res, model } = await callGemini((model) => ({
+      model,
+      contents: [fp, prompt],
+      config: { responseMimeType: 'application/json', temperature: 0.2 },
+    }));
+    const parsed = extractJson(res.text);
+    if (!parsed) throw new Error('Could not parse structured soil report output.');
+    return { ...parsed, aiModel: model };
+  } catch (err) {
+    if (process.env.GROQ_API_KEY) {
+      const ocrText = await ocrExtractText(filePath, resolvedMime);
+      if (ocrText && ocrText.length > 10) {
+        const text = await callGroq([{
+          role: 'user',
+          content: `${prompt}\n\nOCR TEXT EXTRACTED FROM SOIL CERTIFICATE:\n"""\n${ocrText}\n"""`,
+        }], { json: true });
+        const parsed = extractJson(text);
+        if (parsed) return { ...parsed, aiModel: 'tesseract+groq/gpt-oss-20b' };
+      }
+    }
+    throw new Error(formatAiError(err));
+  }
 }
 
 /**
  * Generates localized AI soil explanation from user-entered + extracted values without inventing missing metrics.
  */
 export async function analyzeSoilValues({ input, deterministic, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `You are an expert Indian turmeric agronomy advisor.
 Review these farmer-provided and/or verified soil inputs (empty strings mean NOT tested / NOT provided — NEVER invent missing values):
 ${JSON.stringify(input)}
 Preliminary deterministic score summary: ${JSON.stringify(deterministic)}
 
 Write a clear, practical explanation in ${LANG_NAME[lang] || LANG_NAME.en} suitable for an Indian turmeric farmer with simple wording.
+If soil is suitable for turmeric, confirm it clearly and mention best next steps for land preparation.
+If any parameter needs improvement or soil is not suitable yet, list clear soil preparation & amendment methods step by step (what to add/do to prepare the soil before planting).
 If pH is provided and outside 5.5-7.5, highlight "Your soil pH level needs attention." (in ${lang}).
 Return ONLY valid JSON:
 {
@@ -161,21 +241,21 @@ Return ONLY valid JSON:
 }`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL(),
+    const { res, model } = await callGemini((model) => ({
+      model,
       contents: prompt,
       config: { responseMimeType: 'application/json', temperature: 0.3, tools: [{ googleSearch: {} }] },
-    });
-    const parsed = extractJson(response.text);
+    }));
+    const parsed = extractJson(res.text);
     if (!parsed) throw new Error('Could not parse AI soil analysis.');
-    return { ...parsed, aiModel: MODEL() };
+    return { ...parsed, aiModel: model };
   } catch (err) {
     if (process.env.GROQ_API_KEY) {
       const text = await callGroq([{ role: 'user', content: prompt }], { json: true });
       const parsed = extractJson(text);
-      if (parsed) return { ...parsed, aiModel: 'groq/llama-3.3-70b' };
+      if (parsed) return { ...parsed, aiModel: 'groq/gpt-oss-20b' };
     }
-    throw err;
+    throw new Error(formatAiError(err));
   }
 }
 
@@ -183,7 +263,6 @@ Return ONLY valid JSON:
  * Analyzes uploaded field images: weed, crop growth, leaf disease, or turmeric grade estimation.
  */
 export async function analyzeCropImage({ filePath, mimeType, kind, context = {}, lang = 'en' }) {
-  const ai = getClient();
   const instructions = {
     weed: `Identify any visible weeds in this turmeric field photo. Suggest safe, practical weed management methods (mulching, hand weeding, inter-cultivation, and advising consultation with an Agriculture Officer before chemical herbicides). If image is unclear, state that honestly.`,
     growth: `Assess visible turmeric crop growth condition from this photo (canopy vigor, leaf greenness, spacing/density, visible stress). Provide practical suggestions to improve crop growth.`,
@@ -208,21 +287,25 @@ Do NOT invent facts not visible in the image. Return ONLY valid JSON:
   "disclaimer": string
 }`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: [filePart(filePath, mimeType), prompt],
-    config: { responseMimeType: 'application/json', temperature: 0.25 },
-  });
-  const parsed = extractJson(response.text);
-  if (!parsed) throw new Error('Could not parse AI image analysis.');
-  return { ...parsed, aiModel: MODEL() };
+  const fp = filePart(filePath, mimeType);
+  try {
+    const { res, model } = await callGemini((model) => ({
+      model,
+      contents: [fp, prompt],
+      config: { responseMimeType: 'application/json', temperature: 0.25 },
+    }));
+    const parsed = extractJson(res.text);
+    if (!parsed) throw new Error('Could not parse AI image analysis.');
+    return { ...parsed, aiModel: model };
+  } catch (err) {
+    throw new Error(formatAiError(err));
+  }
 }
 
 /**
  * Context-aware TurmericFlow Chatbot supporting English, Tamil, Hindi, and Thanglish.
  */
 export async function chatWithFarmer({ message, history = [], context = {}, lang = 'en', role = 'farmer' }) {
-  const ai = getClient();
   const systemInstruction = `You are TurmericFlow AI, a helpful, honest agricultural & supply-chain assistant for Indian turmeric stakeholders (current user role: ${role}).
 ALWAYS respond in ${LANG_NAME[lang] || LANG_NAME.en}.
 Use simple, clear, practical language that a farmer with basic smartphone experience can understand.
@@ -244,12 +327,12 @@ ${JSON.stringify(context)}`;
   ];
 
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL(),
+    const { res, model } = await callGemini((model) => ({
+      model,
       contents,
       config: { systemInstruction, temperature: 0.4, tools: [{ googleSearch: {} }] },
-    });
-    return { reply: response.text?.trim() || 'I could not generate a response right now.', aiModel: MODEL() };
+    }));
+    return { reply: res.text?.trim() || 'I could not generate a response right now.', aiModel: model };
   } catch (err) {
     if (process.env.GROQ_API_KEY) {
       const groqMsgs = [
@@ -258,9 +341,9 @@ ${JSON.stringify(context)}`;
         { role: 'user', content: message },
       ];
       const reply = await callGroq(groqMsgs);
-      return { reply: reply.trim() || 'I could not generate a response right now.', aiModel: 'groq/llama-3.3-70b' };
+      return { reply: reply.trim() || 'I could not generate a response right now.', aiModel: 'groq/gpt-oss-20b' };
     }
-    throw err;
+    throw new Error(formatAiError(err));
   }
 }
 
@@ -268,7 +351,6 @@ ${JSON.stringify(context)}`;
  * Context-aware Intelligent Farming Assistant summary across all farm modules.
  */
 export async function generateAssistantBrief({ context, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `You are the TurmericFlow Intelligent Farming Assistant.
 Review ONLY the available farmer records below (never invent missing records):
 ${JSON.stringify(context)}
@@ -284,21 +366,29 @@ Return ONLY valid JSON:
   "disclaimer": string
 }`;
 
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: prompt,
-    config: { responseMimeType: 'application/json', temperature: 0.3, tools: [{ googleSearch: {} }] },
-  });
-  const parsed = extractJson(response.text);
-  if (!parsed) throw new Error('Could not parse farming assistant brief.');
-  return { ...parsed, aiModel: MODEL() };
+  try {
+    const { res, model } = await callGemini((model) => ({
+      model,
+      contents: prompt,
+      config: { responseMimeType: 'application/json', temperature: 0.3, tools: [{ googleSearch: {} }] },
+    }));
+    const parsed = extractJson(res.text);
+    if (!parsed) throw new Error('Could not parse farming assistant brief.');
+    return { ...parsed, aiModel: model };
+  } catch (err) {
+    if (process.env.GROQ_API_KEY) {
+      const text = await callGroq([{ role: 'user', content: prompt }], { json: true });
+      const parsed = extractJson(text);
+      if (parsed) return { ...parsed, aiModel: 'groq/gpt-oss-20b' };
+    }
+    throw new Error(formatAiError(err));
+  }
 }
 
 /**
  * Converts a farmer's natural chat/voice diary note into a categorized activity.
  */
 export async function parseDiaryNote({ note, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `Convert this Indian turmeric farmer's daily note into a structured farming activity.
 Note: "${note}"
 Language for summary: ${LANG_NAME[lang] || LANG_NAME.en}
@@ -307,32 +397,48 @@ Return ONLY valid JSON:
   "activityType": "irrigation" | "fertilizer" | "weeding" | "seed_treatment" | "planting" | "pest_control" | "harvest" | "processing" | "general",
   "cleanDescription": string
 }`;
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: prompt,
-    config: { responseMimeType: 'application/json', temperature: 0.1 },
-  });
-  return extractJson(response.text) || { activityType: 'general', cleanDescription: note };
+  try {
+    const { res } = await callGemini((model) => ({
+      model,
+      contents: prompt,
+      config: { responseMimeType: 'application/json', temperature: 0.1 },
+    }));
+    return extractJson(res.text) || { activityType: 'general', cleanDescription: note };
+  } catch {
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const text = await callGroq([{ role: 'user', content: prompt }], { json: true });
+        return extractJson(text) || { activityType: 'general', cleanDescription: note };
+      } catch { /* fall through */ }
+    }
+    return { activityType: 'general', cleanDescription: note };
+  }
 }
 
 /**
  * Processing & Drying condition guidance + Market Outlook AI.
  */
 export async function generateProcessingAdvice({ stage, variety, rawQtyKg, dryingDetails, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `Give concise, practical post-harvest turmeric processing guidance in ${LANG_NAME[lang] || LANG_NAME.en}.
 Stage: ${stage}, Variety: ${variety}, Raw Quantity: ${rawQtyKg} kg, Details: ${dryingDetails || 'none'}.
 Focus on hygienic boiling, safe drying moisture (~8-10%), polishing, grading, and dry storage. Keep under 120 words.`;
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: prompt,
-    config: { temperature: 0.3 },
-  });
-  return { advice: response.text?.trim() || '', aiModel: MODEL() };
+  try {
+    const { res, model } = await callGemini((model) => ({
+      model,
+      contents: prompt,
+      config: { temperature: 0.3 },
+    }));
+    return { advice: res.text?.trim() || '', aiModel: model };
+  } catch (err) {
+    if (process.env.GROQ_API_KEY) {
+      const reply = await callGroq([{ role: 'user', content: prompt }]);
+      return { advice: reply.trim() || '', aiModel: 'groq/gpt-oss-20b' };
+    }
+    throw new Error(formatAiError(err));
+  }
 }
 
 export async function generateMarketOutlook({ marketName, varietyName, recentPrices, lang = 'en' }) {
-  const ai = getClient();
   const prompt = `Analyze these recent turmeric market prices (₹ per quintal) for ${marketName} (${varietyName}):
 ${JSON.stringify(recentPrices)}
 Respond in ${LANG_NAME[lang] || LANG_NAME.en} with valid JSON:
@@ -342,12 +448,21 @@ Respond in ${LANG_NAME[lang] || LANG_NAME.en} with valid JSON:
   "rationale": string
 }
 Keep rationale brief, honest, and clearly state it is an estimate based on recorded price history, not a guaranteed future market price.`;
-  const response = await ai.models.generateContent({
-    model: MODEL(),
-    contents: prompt,
-    config: { responseMimeType: 'application/json', temperature: 0.25 },
-  });
-  const parsed = extractJson(response.text);
-  if (!parsed) throw new Error('Could not parse market outlook.');
-  return { ...parsed, aiModel: MODEL() };
+  try {
+    const { res, model } = await callGemini((model) => ({
+      model,
+      contents: prompt,
+      config: { responseMimeType: 'application/json', temperature: 0.25 },
+    }));
+    const parsed = extractJson(res.text);
+    if (!parsed) throw new Error('Could not parse market outlook.');
+    return { ...parsed, aiModel: model };
+  } catch (err) {
+    if (process.env.GROQ_API_KEY) {
+      const text = await callGroq([{ role: 'user', content: prompt }], { json: true });
+      const parsed = extractJson(text);
+      if (parsed) return { ...parsed, aiModel: 'groq/gpt-oss-20b' };
+    }
+    throw new Error(formatAiError(err));
+  }
 }
