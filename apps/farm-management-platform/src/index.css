@@ -1,0 +1,155 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Core colors */
+    --background: 41 50% 93%;
+    --foreground: 143 15% 17%;
+    --muted: 40 30% 89%;
+    --muted-foreground: 120 4% 48%;
+    --popover: 40 60% 98%;
+    --popover-foreground: 143 15% 17%;
+    --border: 40 20% 82%;
+    --input: 40 20% 84%;
+    --card: 0 0% 100%;
+    --card-foreground: 143 15% 17%;
+    --primary: 146 24% 19%;
+    --primary-foreground: 41 50% 96%;
+    --secondary: 98 16% 49%;
+    --secondary-foreground: 0 0% 100%;
+    --accent: 42 76% 61%;
+    --accent-foreground: 146 24% 15%;
+    --destructive: 6 62% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --ring: 98 16% 49%;
+
+    --clay: 25 46% 50%;
+    --gold: 42 76% 61%;
+    --sage: 98 16% 49%;
+
+    --radius: 1rem;
+
+    --chart-1: 146 24% 25%;
+    --chart-2: 42 76% 55%;
+    --chart-3: 98 16% 49%;
+    --chart-4: 25 46% 50%;
+    --chart-5: 160 20% 65%;
+
+    --sidebar-background: 146 24% 19%;
+    --sidebar-foreground: 41 40% 90%;
+    --sidebar-primary: 42 76% 61%;
+    --sidebar-primary-foreground: 146 24% 15%;
+    --sidebar-accent: 146 20% 26%;
+    --sidebar-accent-foreground: 41 50% 96%;
+    --sidebar-border: 146 18% 28%;
+    --sidebar-ring: 42 76% 61%;
+
+    --font-sans: 'Inter', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif;
+    --font-heading: 'Poppins', 'Noto Sans Tamil', 'Noto Sans Devanagari', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --shadow-x: 0px;
+    --shadow-y: 4px;
+    --shadow-blur: 14px;
+    --shadow-spread: 0px;
+    --shadow-opacity: 0.07;
+    --shadow-color: #253C2F;
+    --shadow-rgb: 37 60 47;
+
+    --shadow-2xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
+    --shadow-xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 0.5));
+    --shadow-sm: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity)), var(--shadow-x) calc(var(--shadow-y) / 4) calc(var(--shadow-blur) / 2) calc(var(--shadow-spread) - 1px) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity)), var(--shadow-x) calc(var(--shadow-y) / 2) calc(var(--shadow-blur) / 2) calc(var(--shadow-spread) - 1px) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-md: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity)), var(--shadow-x) calc(var(--shadow-y) / 2) calc(var(--shadow-blur) * 2) calc(var(--shadow-spread) - 1px) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-lg: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity)), var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 3) calc(var(--shadow-spread) - 1px) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-xl: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / var(--shadow-opacity)), var(--shadow-x) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 5) calc(var(--shadow-spread) - 1px) rgb(var(--shadow-rgb) / var(--shadow-opacity));
+    --shadow-2xl: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) rgb(var(--shadow-rgb) / calc(var(--shadow-opacity) * 2.5));
+
+    --glass-bg: 0 0% 100%;
+    --glass-alpha: 0.62;
+  }
+
+  .dark {
+    --background: 150 22% 8%;
+    --foreground: 41 35% 90%;
+    --muted: 148 16% 15%;
+    --muted-foreground: 100 8% 62%;
+    --popover: 150 20% 11%;
+    --popover-foreground: 41 35% 90%;
+    --border: 146 14% 22%;
+    --input: 146 14% 22%;
+    --card: 150 20% 12%;
+    --card-foreground: 41 35% 90%;
+    --primary: 42 76% 61%;
+    --primary-foreground: 146 24% 12%;
+    --secondary: 98 16% 42%;
+    --secondary-foreground: 0 0% 100%;
+    --accent: 42 60% 50%;
+    --accent-foreground: 146 24% 10%;
+    --ring: 42 76% 61%;
+    --sidebar-background: 150 22% 10%;
+    --sidebar-border: 146 14% 18%;
+    --glass-bg: 150 20% 13%;
+    --glass-alpha: 0.6;
+    --shadow-rgb: 0 0 0;
+    --shadow-opacity: 0.3;
+  }
+
+  * {
+    @apply border-border;
+  }
+  html { font-size: var(--tf-font-size, 16px); }
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  h1, h2, h3, h4, .font-heading { font-family: var(--font-heading); letter-spacing: -0.01em; }
+}
+
+@layer components {
+  .glass {
+    background: hsl(var(--glass-bg) / var(--glass-alpha));
+    border: 1px solid hsl(var(--glass-bg) / 0.7);
+    box-shadow: 0 1px 0 hsl(0 0% 100% / 0.4) inset, var(--shadow-md);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+  }
+  .dark .glass { border-color: hsl(146 14% 24% / 0.7); box-shadow: var(--shadow-md); }
+  .glass-strong {
+    background: hsl(var(--glass-bg) / 0.85);
+    border: 1px solid hsl(var(--glass-bg) / 0.8);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--shadow-xl);
+  }
+  .dark .glass-strong { border-color: hsl(146 14% 24%); }
+  .tf-bg {
+    background:
+      radial-gradient(ellipse 60% 50% at 10% 0%, hsl(var(--gold) / 0.22), transparent 70%),
+      radial-gradient(ellipse 50% 45% at 100% 20%, hsl(var(--sage) / 0.22), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 50% 100%, hsl(var(--clay) / 0.12), transparent 70%),
+      hsl(var(--background));
+  }
+  .lift { transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; will-change: transform; }
+  .lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-xl); }
+  .text-clay { color: hsl(var(--clay)); }
+  .bg-clay { background: hsl(var(--clay)); }
+  .text-gold { color: hsl(var(--gold)); }
+  .bg-gold { background: hsl(var(--gold)); }
+}
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; }
+  .print-area { box-shadow: none !important; border: none !important; }
+}

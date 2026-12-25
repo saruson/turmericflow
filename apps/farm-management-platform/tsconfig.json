@@ -1,0 +1,33 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    }
+  ],
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@app": ["./src/App.tsx"],
+      "@project/components/*": ["../../packages/components/*"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
+      "react/jsx-dev-runtime": ["./node_modules/@types/react/jsx-dev-runtime.d.ts"],
+      "react-dom": ["./node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/client": ["./node_modules/@types/react-dom/client.d.ts"],
+      "lucide-react": ["./node_modules/lucide-react"],
+      "clsx": ["./node_modules/clsx"],
+      "tailwind-merge": ["./node_modules/tailwind-merge"],
+      "class-variance-authority": ["./node_modules/class-variance-authority"],
+      "sonner": ["./node_modules/sonner"],
+      "next-themes": ["./node_modules/next-themes"],
+      "date-fns": ["./node_modules/date-fns"],
+      "react-day-picker": ["./node_modules/react-day-picker"],
+      "cmdk": ["./node_modules/cmdk"],
+      "@radix-ui/*": ["./node_modules/@radix-ui/*"]
+    },
+    "module": "ESNext",
+    "moduleResolution": "bundler"
+  }
+}
