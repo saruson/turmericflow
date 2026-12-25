@@ -42,8 +42,10 @@ export default function AuthPage() {
       return;
     }
     setTesting(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
-      const res = await fetch(`${clean}/api/health`);
+      const res = await fetch(`${clean}/api/health`, { signal: controller.signal });
       const data = await res.json();
       if (data?.ok) {
         setCustomApiBase(clean);
@@ -54,8 +56,9 @@ export default function AuthPage() {
       }
     } catch {
       setCustomApiBase(clean);
-      toast.error(`Saved ${clean}, but could not reach it right now. Check Wi-Fi & Firewall.`);
+      toast.error(`Saved ${clean}, but could not reach it right now. Wait 30s if server is waking up.`);
     } finally {
+      clearTimeout(timer);
       setTesting(false);
     }
   };
@@ -104,11 +107,11 @@ export default function AuthPage() {
           <DialogHeader>
             <DialogTitle>Backend Server URL</DialogTitle>
             <DialogDescription>
-              Phone and PC must be on the same Wi-Fi/Hotspot. Enter your PC IPv4 address with port 4000 (or 10.0.2.2:4000 for Emulator).
+              Default 24/7 Cloud Server is https://turmericflow-api.onrender.com (first request may take ~30s to wake up).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="http://10.141.74.234:4000" className="h-11 rounded-xl" />
+            <Input value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} placeholder="https://turmericflow-api.onrender.com" className="h-11 rounded-xl" />
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" className="rounded-full" onClick={() => setServerOpen(false)}>{t('c.cancel')}</Button>

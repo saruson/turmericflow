@@ -71,9 +71,6 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
-  if (!headers.has('ngrok-skip-browser-warning')) {
-    headers.set('ngrok-skip-browser-warning', 'true');
-  }
   let res: Response;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);

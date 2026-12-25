@@ -22,8 +22,9 @@ allprojects {
         google()
         mavenCentral()
     }
-    if (project.hasProperty('localBuildDir')) {
-        layout.buildDirectory.set(file("${project.property('localBuildDir')}/${project.name}"))
+    def localDir = project.hasProperty('localBuildDir') ? project.property('localBuildDir') : (System.getenv('LOCALAPPDATA') ? "${System.getenv('LOCALAPPDATA')}/TurmericFlowBuild" : null)
+    if (localDir) {
+        layout.buildDirectory.set(file("${localDir}/${project.name}"))
     }
 }
 
