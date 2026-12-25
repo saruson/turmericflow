@@ -56,8 +56,15 @@ router.post('/register', async (req, res, next) => {
       landArea: z.number().positive().max(10000).optional(),
       landUnit: z.enum(['acre', 'hectare']).optional(),
       experience: z.number().min(0).max(80).optional(),
+      adminCode: z.string().optional(),
     });
     const data = schema.parse(req.body);
+    if (data.role === 'expert') {
+      const expected = (process.env.ADMIN_ACCESS_CODE || 'TFADMIN2026').trim();
+      if ((data.adminCode || '').trim() !== expected) {
+        return res.status(403).json({ error: 'Invalid Admin / Agri Dept access code.' });
+      }
+    }
     const pool = getPool();
     const email = data.email.trim().toLowerCase();
 

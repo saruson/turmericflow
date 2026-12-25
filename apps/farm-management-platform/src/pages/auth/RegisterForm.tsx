@@ -22,6 +22,7 @@ export default function RegisterForm({ role, setRole, onDone }: { role: Role; se
   const [d, setD] = useState<ProfileDraft>(draftFromUser());
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  const [adminCode, setAdminCode] = useState('');
   const [show, setShow] = useState(false);
   const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -32,6 +33,7 @@ export default function RegisterForm({ role, setRole, onDone }: { role: Role; se
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs = validateProfile(d, users, t, undefined, role === 'farmer');
+    if (role === 'expert' && !adminCode.trim()) errs.adminCode = 'Admin access code is required';
     if (!isStrongEnough(pw)) errs.pw = t('err.pwMin');
     if (pw !== pw2) errs.pw2 = t('err.pwMatch');
     if (!terms) errs.terms = t('err.terms');
@@ -41,7 +43,7 @@ export default function RegisterForm({ role, setRole, onDone }: { role: Role; se
     const data = applyDraft(d);
     setBusy(true);
     try {
-      await registerAccount({ ...data, password: pw, role });
+      await registerAccount({ ...data, password: pw, role, ...(role === 'expert' ? { adminCode: adminCode.trim() } : {}) });
       setSuccess(true);
       toast.success(t('auth.regSuccess'));
       setTimeout(() => onDone(data.email), 900);
@@ -66,6 +68,11 @@ export default function RegisterForm({ role, setRole, onDone }: { role: Role; se
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <RoleSelectField role={role} setRole={setRole} />
+      {role === 'expert' && (
+        <Field label="Admin / Agri Dept Access Code" error={errors.adminCode}>
+          <Input type="password" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="Enter Admin Access Code" className="h-11 rounded-xl bg-background/60" />
+        </Field>
+      )}
       <ProfileFields d={d} set={(p) => setD((c) => ({ ...c, ...p }))} errors={errors} farmer={role === 'farmer'} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('auth.password')} error={errors.pw}>

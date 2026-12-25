@@ -18,6 +18,13 @@ export type PricePrediction = {
   rationale?: string;
   aiModel?: string;
 };
+export type AdminStats = {
+  farmerCount: number;
+  soilCount: number;
+  totalUsers?: number;
+  recentUsers?: { id: string; name: string; email: string; mobile: string; role: string; state: string; district: string; village: string; createdAt: string }[];
+  recentSoilReports?: { id: string; farmName: string; farmerName: string; soilType: string; ph: number | null; district: string; state: string; status: string; createdAt: string }[];
+};
 type Lists = {
   crop: Crop[];
   lot: Lot[];
@@ -28,7 +35,7 @@ type Lists = {
   person: Person[];
   price: PriceRecord[];
   predictions: PricePrediction[];
-  stats: { farmerCount: number; soilCount: number } | null;
+  stats: AdminStats | null;
 };
 const EMPTY: Lists = { crop: [], lot: [], bid: [], shipment: [], job: [], advisory: [], person: [], price: [], predictions: [], stats: null };
 
@@ -52,7 +59,7 @@ function useFlowStore() {
       people: Person[];
       prices: PriceRecord[];
       predictions?: PricePrediction[];
-      stats?: { farmerCount: number; soilCount: number } | null;
+      stats?: AdminStats | null;
     }>('/api/flow');
     if (pending.current > 0) return;
     const next: Lists = {

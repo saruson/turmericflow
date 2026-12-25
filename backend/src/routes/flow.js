@@ -25,12 +25,49 @@ router.get('/', requireAuth, async (req, res, next) => {
     const [prices] = await pool.execute('SELECT * FROM market_prices ORDER BY price_date DESC, updated_at DESC');
     const [predictions] = await pool.execute('SELECT * FROM price_predictions ORDER BY created_at DESC LIMIT 50');
 
-    // Also include Agri dept stats if expert
+    // Also include Agri dept / Admin database stats ONLY if expert
     let stats = null;
     if (req.auth.role === 'expert') {
       const [[{ cnt: farmerCount }]] = await pool.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = 'farmer'");
       const [[{ cnt: soilCount }]] = await pool.execute('SELECT COUNT(*) AS cnt FROM soil_reports');
-      stats = { farmerCount, soilCount };
+      const [[{ cnt: totalUsers }]] = await pool.execute('SELECT COUNT(*) AS cnt FROM users');
+      const [recentUsers] = await pool.execute(
+        'SELECT id, name, email, mobile, role, state, district, village, created_at FROM users ORDER BY created_at DESC LIMIT 50',
+      );
+      const [recentSoilReports] = await pool.execute(
+        `SELECT r.id, r.farm_name, r.soil_type, r.ph, r.district, r.state, r.created_at, u.name AS farmer_name, a.suitability_status
+         FROM soil_reports r
+         LEFT JOIN users u ON u.id = r.user_id
+         LEFT JOIN soil_analysis a ON a.soil_report_id = r.id
+         ORDER BY r.created_at DESC LIMIT 50`,
+      );
+      stats = {
+        farmerCount,
+        soilCount,
+        totalUsers,
+        recentUsers: recentUsers.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          mobile: u.mobile || '',
+          role: u.role,
+          state: u.state || '',
+          district: u.district || '',
+          village: u.village || '',
+          createdAt: new Date(u.created_at).toISOString(),
+        })),
+        recentSoilReports: recentSoilReports.map((s) => ({
+          id: s.id,
+          farmName: s.farm_name,
+          farmerName: s.farmer_name || 'Unknown',
+          soilType: s.soil_type || '—',
+          ph: s.ph != null ? Number(s.ph) : null,
+          district: s.district || '',
+          state: s.state || '',
+          status: s.suitability_status || 'pending',
+          createdAt: new Date(s.created_at).toISOString(),
+        })),
+      };
     }
 
     res.json({
