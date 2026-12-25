@@ -73,7 +73,8 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
   }
   let res: Response;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  const isSlow = init.body instanceof FormData || path.startsWith('/api/ai') || path.includes('/soil');
+  const timer = setTimeout(() => controller.abort(), isSlow ? 90000 : 30000);
   try {
     res = await fetch(`${base}${path}`, { ...init, headers, signal: controller.signal });
   } catch (err: any) {

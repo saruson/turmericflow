@@ -4,9 +4,9 @@ import path from 'path';
 
 const MODEL = () => {
   const m = (process.env.GEMINI_MODEL || '').trim();
-  return !m || m === 'gemini-3.8-flash' ? 'gemini-3.5-flash' : m;
+  return !m || m === 'gemini-3.8-flash' || m === 'gemini-3.5-flash' ? 'gemini-3-flash-preview' : m;
 };
-const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'];
+const GEMINI_FALLBACK_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash'];
 
 async function callGemini(paramsBuilder, timeoutMs = 18000) {
   const ai = getClient();

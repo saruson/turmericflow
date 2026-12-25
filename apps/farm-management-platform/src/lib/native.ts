@@ -39,7 +39,8 @@ export async function initMobilePlatform(onBack: () => void) {
 export async function capturePhotoAsFile(source: 'camera' | 'photos' = 'camera'): Promise<File | null> {
   if (Capacitor.isNativePlatform()) {
     const photo = await Camera.getPhoto({
-      quality: 82,
+      quality: 75,
+      width: 1400,
       allowEditing: false,
       resultType: CameraResultType.DataUrl,
       source: source === 'camera' ? CameraSource.Camera : CameraSource.Photos,
